@@ -25,7 +25,7 @@ class StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = status.color;
-    final bg = selected ? color : color.withValues(alpha: 0.14);
+    final bg = selected ? color : color.withValues(alpha: 0.05);
     final fg = selected ? Colors.white : color;
 
     return Material(

@@ -35,14 +35,12 @@ class AttendanceRepository {
     String groupId,
     String date,
   ) async {
-    final rows =
-        await (_db.select(_db.attendances)..where(
-              (t) =>
-                  t.groupId.equals(groupId) &
-                  t.attendanceDate.equals(date) &
-                  t.deletedAt.isNull(),
-            ))
-            .get();
+    final rows = await (_db.select(_db.attendances)
+          ..where((t) =>
+              t.groupId.equals(groupId) &
+              t.attendanceDate.equals(date) &
+              t.deletedAt.isNull()))
+        .get();
     return {for (final r in rows) r.memberId: r};
   }
 
@@ -53,13 +51,11 @@ class AttendanceRepository {
     String toDate,
   ) {
     return (_db.select(_db.attendances)
-          ..where(
-            (t) =>
-                t.memberId.equals(memberId) &
-                t.attendanceDate.isBiggerOrEqualValue(fromDate) &
-                t.attendanceDate.isSmallerOrEqualValue(toDate) &
-                t.deletedAt.isNull(),
-          )
+          ..where((t) =>
+              t.memberId.equals(memberId) &
+              t.attendanceDate.isBiggerOrEqualValue(fromDate) &
+              t.attendanceDate.isSmallerOrEqualValue(toDate) &
+              t.deletedAt.isNull())
           ..orderBy([(t) => OrderingTerm.asc(t.attendanceDate)]))
         .get();
   }
@@ -71,13 +67,11 @@ class AttendanceRepository {
     String toDate,
   ) {
     return (_db.select(_db.attendances)
-          ..where(
-            (t) =>
-                t.groupId.equals(groupId) &
-                t.attendanceDate.isBiggerOrEqualValue(fromDate) &
-                t.attendanceDate.isSmallerOrEqualValue(toDate) &
-                t.deletedAt.isNull(),
-          )
+          ..where((t) =>
+              t.groupId.equals(groupId) &
+              t.attendanceDate.isBiggerOrEqualValue(fromDate) &
+              t.attendanceDate.isSmallerOrEqualValue(toDate) &
+              t.deletedAt.isNull())
           ..orderBy([(t) => OrderingTerm.asc(t.attendanceDate)]))
         .get();
   }
@@ -91,8 +85,7 @@ class AttendanceRepository {
   }) async {
     final query = _db.select(_db.attendances)
       ..where((t) {
-        final base =
-            t.workspaceId.equals(workspaceId) &
+        final base = t.workspaceId.equals(workspaceId) &
             t.attendanceDate.equals(date) &
             t.deletedAt.isNull();
         return groupId == null ? base : base & t.groupId.equals(groupId);
@@ -158,21 +151,19 @@ class AttendanceRepository {
     required String status,
     String? note,
   }) async {
-    final any =
-        await (_db.select(_db.attendances)..where(
-              (t) =>
-                  t.groupId.equals(groupId) &
-                  t.memberId.equals(memberId) &
-                  t.attendanceDate.equals(date),
-            ))
-            .getSingleOrNull();
+    final any = await (_db.select(_db.attendances)
+          ..where((t) =>
+              t.groupId.equals(groupId) &
+              t.memberId.equals(memberId) &
+              t.attendanceDate.equals(date)))
+        .getSingleOrNull();
 
     final now = DateTime.now().millisecondsSinceEpoch;
 
     if (any != null) {
-      await (_db.update(
-        _db.attendances,
-      )..where((t) => t.id.equals(any.id))).write(
+      await (_db.update(_db.attendances)
+            ..where((t) => t.id.equals(any.id)))
+          .write(
         AttendancesCompanion(
           status: Value(status),
           note: Value(note),
@@ -182,9 +173,7 @@ class AttendanceRepository {
         ),
       );
     } else {
-      await _db
-          .into(_db.attendances)
-          .insert(
+      await _db.into(_db.attendances).insert(
             AttendancesCompanion.insert(
               id: newId(),
               workspaceId: workspaceId,
@@ -212,39 +201,35 @@ class AttendanceRepository {
     final now = DateTime.now().millisecondsSinceEpoch;
 
     // Fetch ALL records for this group+date (including soft-deleted)
-    final existing =
-        await (_db.select(_db.attendances)..where(
-              (t) => t.groupId.equals(groupId) & t.attendanceDate.equals(date),
-            ))
-            .get();
+    final existing = await (_db.select(_db.attendances)
+          ..where((t) =>
+              t.groupId.equals(groupId) &
+              t.attendanceDate.equals(date)))
+        .get();
     final byMember = {for (final r in existing) r.memberId: r};
 
     final rows = <AttendancesCompanion>[];
     for (final memberId in memberIds) {
       final current = byMember[memberId];
       if (current != null) {
-        rows.add(
-          AttendancesCompanion(
-            id: Value(current.id),
-            status: const Value('P'),
-            deletedAt: const Value(null),
-            updatedAt: Value(now),
-            syncState: const Value('dirty'),
-          ),
-        );
+        rows.add(AttendancesCompanion(
+          id: Value(current.id),
+          status: const Value('P'),
+          deletedAt: const Value(null),
+          updatedAt: Value(now),
+          syncState: const Value('dirty'),
+        ));
       } else {
-        rows.add(
-          AttendancesCompanion.insert(
-            id: newId(),
-            workspaceId: workspaceId,
-            groupId: groupId,
-            memberId: memberId,
-            attendanceDate: date,
-            status: 'P',
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+        rows.add(AttendancesCompanion.insert(
+          id: newId(),
+          workspaceId: workspaceId,
+          groupId: groupId,
+          memberId: memberId,
+          attendanceDate: date,
+          status: 'P',
+          createdAt: now,
+          updatedAt: now,
+        ));
       }
     }
 
@@ -252,8 +237,7 @@ class AttendanceRepository {
       b.insertAllOnConflictUpdate(_db.attendances, rows);
     });
   }
-
-  /// Marks (upsert) a single member's attendance for a date.
+    /// Marks (upsert) a single member's attendance for a date.
 
   // Future<void> markAttendance({
   //   required String workspaceId,
@@ -349,19 +333,18 @@ class AttendanceRepository {
   /// Removes attendance for a whole group on a date (rare; used before re-mark).
   Future<void> clearForDate(String groupId, String date) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await (_db.update(_db.attendances)..where(
-          (t) =>
+    await (_db.update(_db.attendances)
+          ..where((t) =>
               t.groupId.equals(groupId) &
               t.attendanceDate.equals(date) &
-              t.deletedAt.isNull(),
-        ))
+              t.deletedAt.isNull()))
         .write(
-          AttendancesCompanion(
-            deletedAt: Value(now),
-            updatedAt: Value(now),
-            syncState: const Value('deleted'),
-          ),
-        );
+      AttendancesCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+        syncState: const Value('deleted'),
+      ),
+    );
   }
 
   // ── Date helper ────────────────────────────────────────────
@@ -370,4 +353,5 @@ class AttendanceRepository {
     final d = day.toString().padLeft(2, '0');
     return '$year-$m-$d';
   }
+  
 }

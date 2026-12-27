@@ -28,6 +28,7 @@ class _AttendanceMarkingScreenState extends State<AttendanceMarkingScreen> {
   List<Member> _members = [];
   final Map<String, String> _statuses = {}; // memberId -> P/A/L/H
   bool _loading = true;
+  // ignore: prefer_final_fields
   bool _bulkSaving = false;
 
   @override
@@ -104,46 +105,46 @@ class _AttendanceMarkingScreenState extends State<AttendanceMarkingScreen> {
     }
   }
 
-  Future<void> _markAllPresent() async {
-    if (_members.isEmpty) return;
-    setState(() => _bulkSaving = true);
+  // Future<void> _markAllPresent() async {
+  //   if (_members.isEmpty) return;
+  //   setState(() => _bulkSaving = true);
 
-    // Optimistic update
-    final previous = Map<String, String>.from(_statuses);
-    setState(() {
-      for (final m in _members) {
-        _statuses[m.id] = 'P';
-      }
-    });
+  //   // Optimistic update
+  //   final previous = Map<String, String>.from(_statuses);
+  //   setState(() {
+  //     for (final m in _members) {
+  //       _statuses[m.id] = 'P';
+  //     }
+  //   });
 
-    try {
-      await context.read<AttendanceRepository>().markAllPresent(
-        workspaceId: widget.group.workspaceId,
-        groupId: widget.group.id,
-        date: AppDateUtils.ymd(_date),
-        memberIds: _members.map((m) => m.id).toList(),
-      );
-      if (!mounted) return;
-      setState(() => _bulkSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Marked ${_members.length} as Present'),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _bulkSaving = false;
-        _statuses
-          ..clear()
-          ..addAll(previous);
-      });
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Bulk save failed: $e')));
-    }
-  }
+  //   try {
+  //     await context.read<AttendanceRepository>().markAllPresent(
+  //       workspaceId: widget.group.workspaceId,
+  //       groupId: widget.group.id,
+  //       date: AppDateUtils.ymd(_date),
+  //       memberIds: _members.map((m) => m.id).toList(),
+  //     );
+  //     if (!mounted) return;
+  //     setState(() => _bulkSaving = false);
+  //     ScaffoldMessenger.of(context).showSnackBar(
+  //       SnackBar(
+  //         content: Text('Marked ${_members.length} as Present'),
+  //         behavior: SnackBarBehavior.floating,
+  //         duration: const Duration(seconds: 2),
+  //       ),
+  //     );
+  //   } catch (e) {
+  //     if (!mounted) return;
+  //     setState(() {
+  //       _bulkSaving = false;
+  //       _statuses
+  //         ..clear()
+  //         ..addAll(previous);
+  //     });
+  //     ScaffoldMessenger.of(context)
+  //         .showSnackBar(SnackBar(content: Text('Bulk save failed: $e')));
+  //   }
+  // }
 
   int _countOf(String code) => _statuses.values.where((s) => s == code).length;
 
@@ -191,19 +192,19 @@ class _AttendanceMarkingScreenState extends State<AttendanceMarkingScreen> {
                 Expanded(child: _memberList()),
               ],
             ),
-      floatingActionButton: _members.isEmpty
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _bulkSaving ? null : _markAllPresent,
-              icon: _bulkSaving
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
-                  : const Icon(Icons.done_all_rounded),
-              label: const Text('All Present'),
-            ),
+      // floatingActionButton: _members.isEmpty
+      //     ? null
+      //     : FloatingActionButton.extended(
+      //         onPressed: _bulkSaving ? null : _markAllPresent,
+      //         icon: _bulkSaving
+      //             ? const SizedBox(
+      //                 width: 18,
+      //                 height: 18,
+      //                 child: CircularProgressIndicator(strokeWidth: 2.5),
+      //               )
+      //             : const Icon(Icons.done_all_rounded),
+      //         label: const Text('All Present'),
+      //       ),
     );
   }
 
@@ -353,7 +354,7 @@ class _AttendanceMarkingScreenState extends State<AttendanceMarkingScreen> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      'Not marked',
+                      'x',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
@@ -361,21 +362,21 @@ class _AttendanceMarkingScreenState extends State<AttendanceMarkingScreen> {
                       ),
                     ),
                   ),
+                const SizedBox(width: 10),
+                Row(
+                  children: AttendanceStatus.values.map((s) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: StatusChip(
+                        status: s,
+                        selected: current == s.code,
+                        showCodeOnly: true,
+                        onTap: () => _markStatus(member, s),
+                      ),
+                    );
+                  }).toList(),
+                ),
               ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: AttendanceStatus.values.map((s) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: StatusChip(
-                    status: s,
-                    selected: current == s.code,
-                    showCodeOnly: true,
-                    onTap: () => _markStatus(member, s),
-                  ),
-                );
-              }).toList(),
             ),
           ],
         ),

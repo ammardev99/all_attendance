@@ -98,12 +98,23 @@ class WorkspaceRepository {
   /// Soft delete workspace (used by "Reset app" in settings).
   Future<void> deleteWorkspace(String id) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await (_db.update(_db.workspaces)..where((t) => t.id.equals(id))).write(
-      WorkspacesCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
-        syncState: const Value('deleted'),
-      ),
-    );
+    await _db.transaction(() async {
+      await (_db.update(_db.workspaces)..where((t) => t.id.equals(id))).write(
+        WorkspacesCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+          syncState: const Value('deleted'),
+        ),
+      );
+      await (_db.update(_db.adminProfiles)
+            ..where((t) => t.workspaceId.equals(id)))
+          .write(
+        AdminProfilesCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+          syncState: const Value('deleted'),
+        ),
+      );
+    });
   }
 }

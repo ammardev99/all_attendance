@@ -10,7 +10,7 @@ import '../../../core/prefs/prefs_service.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../data/group_repository.dart';
 
-/// Two-tab list: Active + Archived groups. FAB → new group.
+/// Two-tab list: Active + Archived groups. FAB -> new group.
 class GroupsListScreen extends StatefulWidget {
   const GroupsListScreen({super.key});
 
@@ -19,12 +19,27 @@ class GroupsListScreen extends StatefulWidget {
 }
 
 class _GroupsListScreenState extends State<GroupsListScreen> {
+  final _activeKey = GlobalKey<_GroupListViewState>();
+  final _archivedKey = GlobalKey<_GroupListViewState>();
   String? _workspaceId;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _workspaceId ??= context.read<PrefsService>().workspaceId;
+  }
+
+  Future<void> _openNewGroup(BuildContext tabContext) async {
+    final created = await context.push<bool>(AppRoutes.groupNew);
+    if (created != true || !mounted) return;
+
+    // ignore: use_build_context_synchronously
+    final tabIndex = DefaultTabController.of(tabContext).index;
+    if (tabIndex == 0) {
+      await _activeKey.currentState?._load();
+    } else {
+      await _archivedKey.currentState?._load();
+    }
   }
 
   @override
@@ -36,26 +51,37 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
 
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Groups'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Active'),
-              Tab(text: 'Archived'),
+      child: Builder(
+        builder: (tabContext) => Scaffold(
+          appBar: AppBar(
+            title: const Text('Groups'),
+            bottom: const TabBar(
+              tabs: [
+                Tab(text: 'Active'),
+                Tab(text: 'Archived'),
+              ],
+            ),
+          ),
+          body: TabBarView(
+            children: [
+              _GroupListView(
+                key: _activeKey,
+                workspaceId: workspaceId,
+                archived: false,
+                onCreateGroup: () => _openNewGroup(tabContext),
+              ),
+              _GroupListView(
+                key: _archivedKey,
+                workspaceId: workspaceId,
+                archived: true,
+              ),
             ],
           ),
-        ),
-        body: TabBarView(
-          children: [
-            _GroupListView(workspaceId: workspaceId, archived: false),
-            _GroupListView(workspaceId: workspaceId, archived: true),
-          ],
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => context.push(AppRoutes.groupNew),
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('New group'),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () => _openNewGroup(tabContext),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('New group'),
+          ),
         ),
       ),
     );
@@ -65,8 +91,14 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
 class _GroupListView extends StatefulWidget {
   final String workspaceId;
   final bool archived;
+  final VoidCallback? onCreateGroup;
 
-  const _GroupListView({required this.workspaceId, required this.archived});
+  const _GroupListView({
+    super.key,
+    required this.workspaceId,
+    required this.archived,
+    this.onCreateGroup,
+  });
 
   @override
   State<_GroupListView> createState() => _GroupListViewState();
@@ -83,7 +115,7 @@ class _GroupListViewState extends State<_GroupListView> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (mounted) setState(() => _loading = true);
     final repo = context.read<GroupRepository>();
     final groups = widget.archived
         ? await repo.listArchived(widget.workspaceId)
@@ -102,26 +134,36 @@ class _GroupListViewState extends State<_GroupListView> {
     }
 
     if (_groups.isEmpty) {
-      return EmptyState(
-        icon: widget.archived ? Icons.archive_outlined : Icons.groups_rounded,
-        title: widget.archived ? 'No archived groups' : 'No groups yet',
-        subtitle: widget.archived
-            ? 'Groups you archive will appear here.'
-            : 'Create your first group to start tracking attendance.',
-        actionLabel: widget.archived ? null : 'Create group',
-        onAction: widget.archived
-            ? null
-            : () => context.push(AppRoutes.groupNew),
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(24, 48, 24, 96),
+          children: [
+            EmptyState(
+              icon: widget.archived
+                  ? Icons.archive_outlined
+                  : Icons.groups_rounded,
+              title: widget.archived ? 'No archived groups' : 'No groups yet',
+              subtitle: widget.archived
+                  ? 'Groups you archive will appear here.'
+                  : 'Create your first group to start tracking attendance.',
+              actionLabel: widget.archived ? null : 'Create group',
+              onAction: widget.archived ? null : widget.onCreateGroup,
+            ),
+          ],
+        ),
       );
     }
 
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         itemCount: _groups.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (_, i) => _GroupTile(group: _groups[i]),
+        itemBuilder: (_, i) => _GroupTile(group: _groups[i], onReturned: _load),
       ),
     );
   }
@@ -129,7 +171,9 @@ class _GroupListViewState extends State<_GroupListView> {
 
 class _GroupTile extends StatelessWidget {
   final Group group;
-  const _GroupTile({required this.group});
+  final VoidCallback? onReturned;
+
+  const _GroupTile({required this.group, this.onReturned});
 
   @override
   Widget build(BuildContext context) {
@@ -142,11 +186,8 @@ class _GroupTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: () async {
           await context.push(AppRoutes.groupDetail, extra: group);
-          // Group detail may have edited/archived — refresh on return.
           if (context.mounted) {
-            final state = context
-                .findAncestorStateOfType<_GroupListViewState>();
-            state?._load();
+            onReturned?.call();
           }
         },
         child: Padding(

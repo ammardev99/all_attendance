@@ -1,4 +1,5 @@
 // lib/features/dashboard/presentation/dashboard_screen.dart
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -27,70 +28,111 @@ class _GroupStat {
 }
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({super.key, this.refreshTrigger});
+
+  final ValueListenable<int>? refreshTrigger;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  bool _initialLoad = true;
+  bool _isFetching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.refreshTrigger?.addListener(_onExternalRefresh);
+  }
+
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      oldWidget.refreshTrigger?.removeListener(_onExternalRefresh);
+      widget.refreshTrigger?.addListener(_onExternalRefresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.refreshTrigger?.removeListener(_onExternalRefresh);
+    super.dispose();
+  }
+
+  void _onExternalRefresh() {
+    if (mounted) _load(silent: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wsId = context.read<PrefsService>().workspaceId;
+    if (_workspaceId == null && wsId != null) {
+      _workspaceId = wsId;
+      _load();
+    }
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    final workspaceId = _workspaceId;
+    if (workspaceId == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    if (_isFetching) return;
+    _isFetching = true;
+
+    if (!silent && _initialLoad && mounted) {
+      setState(() => _loading = true);
+    }
+
+    final groupRepo = context.read<GroupRepository>();
+    final memberRepo = context.read<MemberRepository>();
+    final attendanceRepo = context.read<AttendanceRepository>();
+    final dateStr = AppDateUtils.ymd(DateTime.now());
+
+    try {
+      final groups = await groupRepo.listActive(workspaceId);
+      final totalMembers = await memberRepo.countActiveInWorkspace(workspaceId);
+      final totalCounts = await attendanceRepo.getDateCounts(
+        workspaceId: workspaceId,
+        date: dateStr,
+      );
+
+      final stats = <_GroupStat>[];
+      for (final g in groups) {
+        final activeCount = await groupRepo.countActiveMembers(g.id);
+        final counts = await attendanceRepo.getDateCounts(
+          workspaceId: workspaceId,
+          date: dateStr,
+          groupId: g.id,
+        );
+        stats.add(
+          _GroupStat(group: g, activeMembers: activeCount, counts: counts),
+        );
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _todayCounts = totalCounts;
+        _totalActiveMembers = totalMembers;
+        _groupStats = stats;
+        _loading = false;
+        _initialLoad = false;
+      });
+    } finally {
+      _isFetching = false;
+    }
+  }
+
   String? _workspaceId;
   bool _loading = true;
 
   Map<String, int> _todayCounts = {'P': 0, 'A': 0, 'L': 0, 'H': 0};
   int _totalActiveMembers = 0;
   List<_GroupStat> _groupStats = [];
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _workspaceId ??= context.read<PrefsService>().workspaceId;
-    if (_loading && _workspaceId != null) {
-      _load();
-    }
-  }
-
-  Future<void> _load() async {
-    final workspaceId = _workspaceId;
-    if (workspaceId == null) {
-      setState(() => _loading = false);
-      return;
-    }
-
-    setState(() => _loading = true);
-    final groupRepo = context.read<GroupRepository>();
-    final memberRepo = context.read<MemberRepository>();
-    final attendanceRepo = context.read<AttendanceRepository>();
-    final dateStr = AppDateUtils.ymd(DateTime.now());
-
-    final groups = await groupRepo.listActive(workspaceId);
-    final totalMembers = await memberRepo.countActiveInWorkspace(workspaceId);
-    final totalCounts = await attendanceRepo.getDateCounts(
-      workspaceId: workspaceId,
-      date: dateStr,
-    );
-
-    final stats = <_GroupStat>[];
-    for (final g in groups) {
-      final activeCount = await groupRepo.countActiveMembers(g.id);
-      final counts = await attendanceRepo.getDateCounts(
-        workspaceId: workspaceId,
-        date: dateStr,
-        groupId: g.id,
-      );
-      stats.add(
-        _GroupStat(group: g, activeMembers: activeCount, counts: counts),
-      );
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _todayCounts = totalCounts;
-      _totalActiveMembers = totalMembers;
-      _groupStats = stats;
-      _loading = false;
-    });
-  }
 
   int get _markedToday => _todayCounts.values.fold(0, (a, b) => a + b);
 
@@ -321,13 +363,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         const SizedBox(width: 12),
         OutlinedButton.icon(
-          onPressed: () async {
-            await context.push(AppRoutes.calendar);
-            if (mounted) _load();
-          },
+          onPressed: () => context.go(AppRoutes.calendar),
           icon: const Icon(Icons.calendar_month_rounded, size: 18),
           label: const Text('Calendar'),
         ),
+        // OutlinedButton.icon(
+        //   onPressed: () async {
+        //     await context.push(AppRoutes.calendar);
+        //     if (mounted) _load();
+        //   },
+        //   icon: const Icon(Icons.calendar_month_rounded, size: 18),
+        //   label: const Text('Calendar'),
+        // ),
       ],
     );
   }
@@ -357,13 +404,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: () async {
-                  await context.push(AppRoutes.groups);
-                  if (mounted) _load();
-                },
+                onPressed: () => context.go(AppRoutes.groups),
                 icon: const Icon(Icons.add_rounded),
                 label: const Text('Manage Groups'),
               ),
+              // FilledButton.icon(
+              //   onPressed: () async {
+              //     await context.push(AppRoutes.groups);
+              //     if (mounted) _load();
+              //   },
+              //   icon: const Icon(Icons.add_rounded),
+              //   label: const Text('Manage Groups'),
+              // ),
             ],
           ),
         ),
@@ -383,12 +435,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             TextButton(
-              onPressed: () async {
-                await context.push(AppRoutes.groups);
-                if (mounted) _load();
-              },
+              onPressed: () => context.go(AppRoutes.groups),
               child: const Text('Manage'),
             ),
+            // TextButton(
+            //   onPressed: () async {
+            //     await context.push(AppRoutes.groups);
+            //     if (mounted) _load();
+            //   },
+            //   child: const Text('Manage'),
+            // ),
           ],
         ),
         const SizedBox(height: 8),

@@ -304,7 +304,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       children: [
         Expanded(
           child: AppButton(
-            label: 'Mark Attendance',
+            label: 'Attendance',
             icon: Icons.fact_check_rounded,
             onPressed: _goToAttendance,
           ),
@@ -398,6 +398,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          if (m.tagsJson.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: m.tagsJson
+                                  .map((t) => _tagPill(context, t))
+                                  .toList(),
+                            ),
+                          ],
                           if (!m.isActive)
                             Padding(
                               padding: const EdgeInsets.only(left: 8),
@@ -412,7 +422,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      if (m.phone != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          m.phone.toString(),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                       Text(
                         m.memberCode,
                         style: TextStyle(
@@ -420,16 +439,6 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
-                      if (m.tagsJson.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: m.tagsJson
-                              .map((t) => _tagPill(context, t))
-                              .toList(),
-                        ),
-                      ],
                     ],
                   ),
                 ),

@@ -16,10 +16,10 @@ class AppInfo {
 }
 
 enum AttendanceStatus {
-  present('P', 'Present', Color(0xFF2E7D32)),
   absent('A', 'Absent', Color(0xFFC62828)),
+  halfDay('H', 'Half-Day', Color(0xFF1976A2)),
   leave('L', 'Leave', Color(0xFFF9A825)),
-  halfDay('H', 'Half-Day', Color(0xFF1976A2));
+  present('P', 'Present', Color(0xFF2E7D32));
 
   final String code;
   final String label;
@@ -42,11 +42,11 @@ typedef WorkspaceCategory = ({String key, String label, IconData icon});
 class WorkspaceCategories {
   static const List<WorkspaceCategory> values = [
     (key: 'school', label: 'School', icon: Icons.school_rounded),
-    (key: 'tuition', label: 'Home Tuition', icon: Icons.menu_book_rounded),
+    (key: 'tuition', label: 'Tuition', icon: Icons.menu_book_rounded),
     (key: 'shop', label: 'Shop', icon: Icons.store_rounded),
-    (key: 'office', label: 'Office', icon: Icons.business_rounded),
     (key: 'restaurant', label: 'Restaurant', icon: Icons.restaurant_rounded),
-    (key: 'remote', label: 'Remote Team', icon: Icons.laptop_rounded),
+    (key: 'office', label: 'Office', icon: Icons.business_rounded),
+    (key: 'remote', label: 'Team', icon: Icons.laptop_rounded),
     (key: 'other', label: 'Other', icon: Icons.more_horiz_rounded),
   ];
 

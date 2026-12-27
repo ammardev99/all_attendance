@@ -24,8 +24,7 @@ class BackupService {
 
   /// Returns a pretty JSON string of all live V1 data.
   Future<String> exportToJson() async {
-    final workspaces =
-        await _db.select(_db.workspaces).get();
+    final workspaces = await _db.select(_db.workspaces).get();
     final admins = await _db.select(_db.adminProfiles).get();
     final groups = await _db.select(_db.groups).get();
     final members = await _db.select(_db.members).get();
@@ -133,94 +132,94 @@ class BackupService {
   }
 
   Map<String, dynamic> _workspaceToMap(Workspace w) => {
-        ..._commonToMap(
-          id: w.id,
-          createdAt: w.createdAt,
-          updatedAt: w.updatedAt,
-          deletedAt: w.deletedAt,
-          syncState: w.syncState,
-          metaJson: w.metaJson,
-        ),
-        'name': w.name,
-        'category': w.category,
-        'logo_path': w.logoPath,
-        'currency_unit': w.currencyUnit,
-      };
+    ..._commonToMap(
+      id: w.id,
+      createdAt: w.createdAt,
+      updatedAt: w.updatedAt,
+      deletedAt: w.deletedAt,
+      syncState: w.syncState,
+      metaJson: w.metaJson,
+    ),
+    'name': w.name,
+    'category': w.category,
+    'logo_path': w.logoPath,
+    'currency_unit': w.currencyUnit,
+  };
 
   Map<String, dynamic> _adminToMap(AdminProfile a) => {
-        ..._commonToMap(
-          id: a.id,
-          createdAt: a.createdAt,
-          updatedAt: a.updatedAt,
-          deletedAt: a.deletedAt,
-          syncState: a.syncState,
-          metaJson: a.metaJson,
-        ),
-        'workspace_id': a.workspaceId,
-        'name': a.name,
-        'pin_hash': a.pinHash,
-        'role': a.role,
-        'allowed_group_ids_json': a.allowedGroupIdsJson,
-      };
+    ..._commonToMap(
+      id: a.id,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+      deletedAt: a.deletedAt,
+      syncState: a.syncState,
+      metaJson: a.metaJson,
+    ),
+    'workspace_id': a.workspaceId,
+    'name': a.name,
+    'pin_hash': a.pinHash,
+    'role': a.role,
+    'allowed_group_ids_json': a.allowedGroupIdsJson,
+  };
 
   Map<String, dynamic> _groupToMap(Group g) => {
-        ..._commonToMap(
-          id: g.id,
-          createdAt: g.createdAt,
-          updatedAt: g.updatedAt,
-          deletedAt: g.deletedAt,
-          syncState: g.syncState,
-          metaJson: g.metaJson,
-        ),
-        'workspace_id': g.workspaceId,
-        'name': g.name,
-        'label_preset': g.labelPreset,
-        'member_id_prefix': g.memberIdPrefix,
-        'status': g.status,
-        'archived_at': g.archivedAt,
-      };
+    ..._commonToMap(
+      id: g.id,
+      createdAt: g.createdAt,
+      updatedAt: g.updatedAt,
+      deletedAt: g.deletedAt,
+      syncState: g.syncState,
+      metaJson: g.metaJson,
+    ),
+    'workspace_id': g.workspaceId,
+    'name': g.name,
+    'label_preset': g.labelPreset,
+    'member_id_prefix': g.memberIdPrefix,
+    'status': g.status,
+    'archived_at': g.archivedAt,
+  };
 
   Map<String, dynamic> _memberToMap(Member m) => {
-        ..._commonToMap(
-          id: m.id,
-          createdAt: m.createdAt,
-          updatedAt: m.updatedAt,
-          deletedAt: m.deletedAt,
-          syncState: m.syncState,
-          metaJson: m.metaJson,
-        ),
-        'workspace_id': m.workspaceId,
-        'group_id': m.groupId,
-        'member_code': m.memberCode,
-        'full_name': m.fullName,
-        'phone': m.phone,
-        'tags_json': m.tagsJson,
-        'is_active': m.isActive,
-        'gender': m.gender,
-        'dob': m.dob,
-        'address': m.address,
-        'emergency_contact': m.emergencyContact,
-        'blood_group': m.bloodGroup,
-        'pay_rate': m.payRate,
-        'work_pattern': m.workPattern,
-      };
+    ..._commonToMap(
+      id: m.id,
+      createdAt: m.createdAt,
+      updatedAt: m.updatedAt,
+      deletedAt: m.deletedAt,
+      syncState: m.syncState,
+      metaJson: m.metaJson,
+    ),
+    'workspace_id': m.workspaceId,
+    'group_id': m.groupId,
+    'member_code': m.memberCode,
+    'full_name': m.fullName,
+    'phone': m.phone,
+    'tags_json': m.tagsJson,
+    'is_active': m.isActive,
+    'gender': m.gender,
+    'dob': m.dob,
+    'address': m.address,
+    'emergency_contact': m.emergencyContact,
+    'blood_group': m.bloodGroup,
+    'pay_rate': m.payRate,
+    'work_pattern': m.workPattern,
+  };
 
   Map<String, dynamic> _attendanceToMap(Attendance a) => {
-        ..._commonToMap(
-          id: a.id,
-          createdAt: a.createdAt,
-          updatedAt: a.updatedAt,
-          deletedAt: a.deletedAt,
-          syncState: a.syncState,
-          metaJson: a.metaJson,
-        ),
-        'workspace_id': a.workspaceId,
-        'group_id': a.groupId,
-        'member_id': a.memberId,
-        'attendance_date': a.attendanceDate,
-        'status': a.status,
-        'note': a.note,
-      };
+    ..._commonToMap(
+      id: a.id,
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+      deletedAt: a.deletedAt,
+      syncState: a.syncState,
+      metaJson: a.metaJson,
+    ),
+    'workspace_id': a.workspaceId,
+    'group_id': a.groupId,
+    'member_id': a.memberId,
+    'attendance_date': a.attendanceDate,
+    'status': a.status,
+    'note': a.note,
+  };
 
   // ── Deserializers: map → companion ─────────────────────────
 
@@ -327,5 +326,17 @@ class BackupService {
   List<dynamic> _asList(dynamic v) {
     if (v is List) return v;
     return const [];
+  }
+
+  /// Deletes ALL local data. Used by "Reset app" in settings.
+  /// Order respects foreign keys (children before parents).
+  Future<void> wipeAll() async {
+    await _db.transaction(() async {
+      await _db.delete(_db.attendances).go();
+      await _db.delete(_db.members).go();
+      await _db.delete(_db.groups).go();
+      await _db.delete(_db.adminProfiles).go();
+      await _db.delete(_db.workspaces).go();
+    });
   }
 }

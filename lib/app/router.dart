@@ -1,16 +1,19 @@
-// ignore_for_file: unnecessary_underscores
-
 // lib/app/router.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/db/app_database.dart';
+import '../features/attendance/presentation/attendance_marking_screen.dart';
+import '../features/attendance/presentation/calendar_view_screen.dart';
+import '../features/dashboard/presentation/dashboard_screen.dart';
 import '../features/groups/presentation/group_detail_screen.dart';
 import '../features/groups/presentation/group_form_screen.dart';
 import '../features/groups/presentation/groups_list_screen.dart';
 import '../features/members/presentation/member_form_screen.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/onboarding/presentation/splash_screen.dart';
+import '../features/reports/presentation/member_monthly_summary_screen.dart';
+import '../features/settings/presentation/settings_screen.dart';
 import '../features/workspace/presentation/workspace_setup_screen.dart';
 
 class AppRoutes {
@@ -22,7 +25,6 @@ class AppRoutes {
   static const groupNew = '/groups/new';
   static const groupEdit = '/groups/edit';
   static const groupDetail = '/groups/detail';
-  static const members = '/members'; // reserved for V2
   static const memberNew = '/members/new';
   static const memberEdit = '/members/edit';
   static const attendance = '/attendance';
@@ -30,18 +32,13 @@ class AppRoutes {
   static const reportMember = '/report/member';
   static const settings = '/settings';
 
-  // V2 reserved:
-  // static const reports = '/reports';
-  // static const timeTracking = '/time-tracking';
-  // static const reminders = '/reminders';
-  // static const localAdmins = '/local-admins';
+  // V2 reserved routes will be added here.
 }
 
 GoRouter createRouter() {
   return GoRouter(
     initialLocation: AppRoutes.splash,
     routes: [
-      // ── Live ───────────────────────────────────────────────
       GoRoute(path: AppRoutes.splash, builder: (_, __) => const SplashScreen()),
       GoRoute(
         path: AppRoutes.onboarding,
@@ -50,6 +47,10 @@ GoRouter createRouter() {
       GoRoute(
         path: AppRoutes.workspaceSetup,
         builder: (_, __) => const WorkspaceSetupScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.dashboard,
+        builder: (_, __) => const DashboardScreen(),
       ),
       GoRoute(
         path: AppRoutes.groups,
@@ -63,7 +64,7 @@ GoRouter createRouter() {
         path: AppRoutes.groupEdit,
         builder: (_, state) {
           final group = state.extra as Group?;
-          if (group == null) return const _Placeholder(title: 'Edit Group');
+          if (group == null) return const _ErrorScreen(msg: 'Group missing');
           return GroupFormScreen(existing: group);
         },
       ),
@@ -71,7 +72,7 @@ GoRouter createRouter() {
         path: AppRoutes.groupDetail,
         builder: (_, state) {
           final group = state.extra as Group?;
-          if (group == null) return const _Placeholder(title: 'Group');
+          if (group == null) return const _ErrorScreen(msg: 'Group missing');
           return GroupDetailScreen(group: group);
         },
       ),
@@ -79,7 +80,7 @@ GoRouter createRouter() {
         path: AppRoutes.memberNew,
         builder: (_, state) {
           final group = state.extra as Group?;
-          if (group == null) return const _Placeholder(title: 'Add Member');
+          if (group == null) return const _ErrorScreen(msg: 'Group missing');
           return MemberFormScreen(group: group);
         },
       ),
@@ -87,64 +88,69 @@ GoRouter createRouter() {
         path: AppRoutes.memberEdit,
         builder: (_, state) {
           final member = state.extra as Member?;
-          if (member == null) return const _Placeholder(title: 'Edit Member');
+          if (member == null) return const _ErrorScreen(msg: 'Member missing');
           return MemberFormScreen(existing: member);
         },
-      ),
-
-      // ── Placeholders (next batch) ─────────────────────────
-      GoRoute(
-        path: AppRoutes.dashboard,
-        builder: (_, __) => const _Placeholder(title: 'Dashboard'),
       ),
       GoRoute(
         path: AppRoutes.attendance,
         builder: (_, state) {
           final group = state.extra as Group?;
-          return _Placeholder(title: 'Mark Attendance', subtitle: group?.name);
+          if (group == null) return const _ErrorScreen(msg: 'Group missing');
+          return AttendanceMarkingScreen(group: group);
         },
       ),
       GoRoute(
         path: AppRoutes.calendar,
-        builder: (_, __) => const _Placeholder(title: 'Calendar'),
+        builder: (_, __) => const CalendarViewScreen(),
       ),
       GoRoute(
         path: AppRoutes.reportMember,
-        builder: (_, __) => const _Placeholder(title: 'Member Report'),
+        builder: (_, state) {
+          final member = state.extra as Member?;
+          return MemberMonthlySummaryScreen(member: member);
+        },
       ),
       GoRoute(
         path: AppRoutes.settings,
-        builder: (_, __) => const _Placeholder(title: 'Settings'),
+        builder: (_, __) => const SettingsScreen(),
       ),
     ],
   );
 }
 
-class _Placeholder extends StatelessWidget {
-  final String title;
-  final String? subtitle;
-
-  const _Placeholder({required this.title, this.subtitle});
+class _ErrorScreen extends StatelessWidget {
+  final String msg;
+  const _ErrorScreen({required this.msg});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(),
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            if (subtitle != null) ...[
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.error_outline_rounded,
+                size: 56,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                msg,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               const SizedBox(height: 8),
-              Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
+              Text(
+                'Go back and try again.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
             ],
-            const SizedBox(height: 8),
-            Text(
-              'V1 placeholder — to be replaced',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+          ),
         ),
       ),
     );

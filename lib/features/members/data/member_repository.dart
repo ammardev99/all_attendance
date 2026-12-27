@@ -11,10 +11,7 @@ class MemberRepository {
 
   // ── Reads ──────────────────────────────────────────────────
 
-  Future<List<Member>> listByGroup(
-    String groupId, {
-    bool activeOnly = false,
-  }) {
+  Future<List<Member>> listByGroup(String groupId, {bool activeOnly = false}) {
     final query = _db.select(_db.members)
       ..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull())
       ..orderBy([(t) => OrderingTerm.asc(t.memberCode)]);
@@ -26,27 +23,30 @@ class MemberRepository {
 
   Future<List<Member>> listByWorkspace(String workspaceId) {
     return (_db.select(_db.members)
-          ..where((t) =>
-              t.workspaceId.equals(workspaceId) & t.deletedAt.isNull())
+          ..where(
+            (t) => t.workspaceId.equals(workspaceId) & t.deletedAt.isNull(),
+          )
           ..orderBy([(t) => OrderingTerm.asc(t.fullName)]))
         .get();
   }
 
   Future<Member?> getById(String id) {
-    return (_db.select(_db.members)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (_db.select(
+      _db.members,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   /// Simple name/code/phone search within a group.
   Future<List<Member>> search(String groupId, String query) async {
     final q = '%${query.trim().toLowerCase()}%';
-    return (_db.select(_db.members)
-          ..where((t) =>
+    return (_db.select(_db.members)..where(
+          (t) =>
               t.groupId.equals(groupId) &
               t.deletedAt.isNull() &
               (t.fullName.lower().like(q) |
                   t.memberCode.lower().like(q) |
-                  t.phone.lower().like(q))))
+                  t.phone.lower().like(q)),
+        ))
         .get();
   }
 
@@ -66,7 +66,9 @@ class MemberRepository {
     final now = DateTime.now().millisecondsSinceEpoch;
     final id = newId();
 
-    await _db.into(_db.members).insert(
+    await _db
+        .into(_db.members)
+        .insert(
           MembersCompanion.insert(
             id: id,
             workspaceId: workspaceId,
@@ -112,11 +114,13 @@ class MemberRepository {
         emergencyContact: emergencyContact == null
             ? const Value.absent()
             : Value(emergencyContact),
-        bloodGroup:
-            bloodGroup == null ? const Value.absent() : Value(bloodGroup),
+        bloodGroup: bloodGroup == null
+            ? const Value.absent()
+            : Value(bloodGroup),
         payRate: payRate == null ? const Value.absent() : Value(payRate),
-        workPattern:
-            workPattern == null ? const Value.absent() : Value(workPattern),
+        workPattern: workPattern == null
+            ? const Value.absent()
+            : Value(workPattern),
         updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
         syncState: const Value('dirty'),
       ),
@@ -146,5 +150,20 @@ class MemberRepository {
         syncState: const Value('deleted'),
       ),
     );
+  }
+
+  /// Count of active, non-deleted members across the whole workspace.
+  /// Used by the dashboard.
+  Future<int> countActiveInWorkspace(String workspaceId) async {
+    final count = _db.members.id.count();
+    final query = _db.selectOnly(_db.members)
+      ..addColumns([count])
+      ..where(
+        _db.members.workspaceId.equals(workspaceId) &
+            _db.members.deletedAt.isNull() &
+            _db.members.isActive.equals(true),
+      );
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
   }
 }

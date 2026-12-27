@@ -433,6 +433,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     ],
                   ),
                 ),
+
+                IconButton(
+                  tooltip: 'Monthly report',
+                  icon: const Icon(Icons.bar_chart_rounded, size: 20),
+                  onPressed: () async {
+                    await context.push(AppRoutes.reportMember, extra: m);
+                  },
+                  visualDensity: VisualDensity.compact,
+                ),
                 if (phone != null) ...[
                   IconButton(
                     tooltip: 'Call',
@@ -447,6 +456,21 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     visualDensity: VisualDensity.compact,
                   ),
                 ],
+
+                // if (phone != null) ...[
+                //   IconButton(
+                //     tooltip: 'Call',
+                //     icon: const Icon(Icons.call_rounded, size: 20),
+                //     onPressed: () => _call(phone),
+                //     visualDensity: VisualDensity.compact,
+                //   ),
+                //   IconButton(
+                //     tooltip: 'WhatsApp',
+                //     icon: const Icon(Icons.chat_rounded, size: 20),
+                //     onPressed: () => _whatsApp(phone),
+                //     visualDensity: VisualDensity.compact,
+                //   ),
+                // ],
               ],
             ),
           ),

@@ -35,12 +35,14 @@ class AttendanceRepository {
     String groupId,
     String date,
   ) async {
-    final rows = await (_db.select(_db.attendances)
-          ..where((t) =>
-              t.groupId.equals(groupId) &
-              t.attendanceDate.equals(date) &
-              t.deletedAt.isNull()))
-        .get();
+    final rows =
+        await (_db.select(_db.attendances)..where(
+              (t) =>
+                  t.groupId.equals(groupId) &
+                  t.attendanceDate.equals(date) &
+                  t.deletedAt.isNull(),
+            ))
+            .get();
     return {for (final r in rows) r.memberId: r};
   }
 
@@ -51,11 +53,13 @@ class AttendanceRepository {
     String toDate,
   ) {
     return (_db.select(_db.attendances)
-          ..where((t) =>
-              t.memberId.equals(memberId) &
-              t.attendanceDate.isBiggerOrEqualValue(fromDate) &
-              t.attendanceDate.isSmallerOrEqualValue(toDate) &
-              t.deletedAt.isNull())
+          ..where(
+            (t) =>
+                t.memberId.equals(memberId) &
+                t.attendanceDate.isBiggerOrEqualValue(fromDate) &
+                t.attendanceDate.isSmallerOrEqualValue(toDate) &
+                t.deletedAt.isNull(),
+          )
           ..orderBy([(t) => OrderingTerm.asc(t.attendanceDate)]))
         .get();
   }
@@ -67,11 +71,13 @@ class AttendanceRepository {
     String toDate,
   ) {
     return (_db.select(_db.attendances)
-          ..where((t) =>
-              t.groupId.equals(groupId) &
-              t.attendanceDate.isBiggerOrEqualValue(fromDate) &
-              t.attendanceDate.isSmallerOrEqualValue(toDate) &
-              t.deletedAt.isNull())
+          ..where(
+            (t) =>
+                t.groupId.equals(groupId) &
+                t.attendanceDate.isBiggerOrEqualValue(fromDate) &
+                t.attendanceDate.isSmallerOrEqualValue(toDate) &
+                t.deletedAt.isNull(),
+          )
           ..orderBy([(t) => OrderingTerm.asc(t.attendanceDate)]))
         .get();
   }
@@ -85,7 +91,8 @@ class AttendanceRepository {
   }) async {
     final query = _db.select(_db.attendances)
       ..where((t) {
-        final base = t.workspaceId.equals(workspaceId) &
+        final base =
+            t.workspaceId.equals(workspaceId) &
             t.attendanceDate.equals(date) &
             t.deletedAt.isNull();
         return groupId == null ? base : base & t.groupId.equals(groupId);
@@ -142,37 +149,42 @@ class AttendanceRepository {
   // ── Writes ─────────────────────────────────────────────────
 
   /// Marks (upsert) a single member's attendance for a date.
+  /// Also resurrects soft-deleted records to avoid unique-constraint errors.
   Future<void> markAttendance({
     required String workspaceId,
     required String groupId,
     required String memberId,
     required String date,
-    required String status, // P | A | L | H
+    required String status,
     String? note,
   }) async {
-    final existing = await (_db.select(_db.attendances)
-          ..where((t) =>
-              t.groupId.equals(groupId) &
-              t.memberId.equals(memberId) &
-              t.attendanceDate.equals(date) &
-              t.deletedAt.isNull()))
-        .getSingleOrNull();
+    final any =
+        await (_db.select(_db.attendances)..where(
+              (t) =>
+                  t.groupId.equals(groupId) &
+                  t.memberId.equals(memberId) &
+                  t.attendanceDate.equals(date),
+            ))
+            .getSingleOrNull();
 
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    if (existing != null) {
-      await (_db.update(_db.attendances)
-            ..where((t) => t.id.equals(existing.id)))
-          .write(
+    if (any != null) {
+      await (_db.update(
+        _db.attendances,
+      )..where((t) => t.id.equals(any.id))).write(
         AttendancesCompanion(
           status: Value(status),
           note: Value(note),
+          deletedAt: const Value(null), // resurrect if soft-deleted
           updatedAt: Value(now),
           syncState: const Value('dirty'),
         ),
       );
     } else {
-      await _db.into(_db.attendances).insert(
+      await _db
+          .into(_db.attendances)
+          .insert(
             AttendancesCompanion.insert(
               id: newId(),
               workspaceId: workspaceId,
@@ -188,9 +200,8 @@ class AttendanceRepository {
     }
   }
 
-  /// Marks ALL listed members as Present in a single transaction.
-  /// Existing records are updated; missing ones are inserted.
-  /// Uses `insertAllOnConflictUpdate` on primary key for a fast batch.
+  /// Marks ALL listed members as Present in one batch.
+  /// Handles both new inserts and updates (including resurrection of soft-deletes).
   Future<void> markAllPresent({
     required String workspaceId,
     required String groupId,
@@ -198,32 +209,42 @@ class AttendanceRepository {
     required List<String> memberIds,
   }) async {
     if (memberIds.isEmpty) return;
-
-    final existing = await getForDate(groupId, date);
     final now = DateTime.now().millisecondsSinceEpoch;
+
+    // Fetch ALL records for this group+date (including soft-deleted)
+    final existing =
+        await (_db.select(_db.attendances)..where(
+              (t) => t.groupId.equals(groupId) & t.attendanceDate.equals(date),
+            ))
+            .get();
+    final byMember = {for (final r in existing) r.memberId: r};
 
     final rows = <AttendancesCompanion>[];
     for (final memberId in memberIds) {
-      final current = existing[memberId];
+      final current = byMember[memberId];
       if (current != null) {
-        // Update existing row (only touch status/timestamps)
-        rows.add(AttendancesCompanion(
-          id: Value(current.id),
-          status: const Value('P'),
-          updatedAt: Value(now),
-          syncState: const Value('dirty'),
-        ));
+        rows.add(
+          AttendancesCompanion(
+            id: Value(current.id),
+            status: const Value('P'),
+            deletedAt: const Value(null),
+            updatedAt: Value(now),
+            syncState: const Value('dirty'),
+          ),
+        );
       } else {
-        rows.add(AttendancesCompanion.insert(
-          id: newId(),
-          workspaceId: workspaceId,
-          groupId: groupId,
-          memberId: memberId,
-          attendanceDate: date,
-          status: 'P',
-          createdAt: now,
-          updatedAt: now,
-        ));
+        rows.add(
+          AttendancesCompanion.insert(
+            id: newId(),
+            workspaceId: workspaceId,
+            groupId: groupId,
+            memberId: memberId,
+            attendanceDate: date,
+            status: 'P',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
       }
     }
 
@@ -232,21 +253,115 @@ class AttendanceRepository {
     });
   }
 
+  /// Marks (upsert) a single member's attendance for a date.
+
+  // Future<void> markAttendance({
+  //   required String workspaceId,
+  //   required String groupId,
+  //   required String memberId,
+  //   required String date,
+  //   required String status, // P | A | L | H
+  //   String? note,
+  // }) async {
+  //   final existing = await (_db.select(_db.attendances)
+  //         ..where((t) =>
+  //             t.groupId.equals(groupId) &
+  //             t.memberId.equals(memberId) &
+  //             t.attendanceDate.equals(date) &
+  //             t.deletedAt.isNull()))
+  //       .getSingleOrNull();
+
+  //   final now = DateTime.now().millisecondsSinceEpoch;
+
+  //   if (existing != null) {
+  //     await (_db.update(_db.attendances)
+  //           ..where((t) => t.id.equals(existing.id)))
+  //         .write(
+  //       AttendancesCompanion(
+  //         status: Value(status),
+  //         note: Value(note),
+  //         updatedAt: Value(now),
+  //         syncState: const Value('dirty'),
+  //       ),
+  //     );
+  //   } else {
+  //     await _db.into(_db.attendances).insert(
+  //           AttendancesCompanion.insert(
+  //             id: newId(),
+  //             workspaceId: workspaceId,
+  //             groupId: groupId,
+  //             memberId: memberId,
+  //             attendanceDate: date,
+  //             status: status,
+  //             note: Value(note),
+  //             createdAt: now,
+  //             updatedAt: now,
+  //           ),
+  //         );
+  //   }
+  // }
+
+  /// Marks ALL listed members as Present in a single transaction.
+  /// Existing records are updated; missing ones are inserted.
+  /// Uses `insertAllOnConflictUpdate` on primary key for a fast batch.
+
+  // Future<void> markAllPresent({
+  //   required String workspaceId,
+  //   required String groupId,
+  //   required String date,
+  //   required List<String> memberIds,
+  // }) async {
+  //   if (memberIds.isEmpty) return;
+
+  //   final existing = await getForDate(groupId, date);
+  //   final now = DateTime.now().millisecondsSinceEpoch;
+
+  //   final rows = <AttendancesCompanion>[];
+  //   for (final memberId in memberIds) {
+  //     final current = existing[memberId];
+  //     if (current != null) {
+  //       // Update existing row (only touch status/timestamps)
+  //       rows.add(AttendancesCompanion(
+  //         id: Value(current.id),
+  //         status: const Value('P'),
+  //         updatedAt: Value(now),
+  //         syncState: const Value('dirty'),
+  //       ));
+  //     } else {
+  //       rows.add(AttendancesCompanion.insert(
+  //         id: newId(),
+  //         workspaceId: workspaceId,
+  //         groupId: groupId,
+  //         memberId: memberId,
+  //         attendanceDate: date,
+  //         status: 'P',
+  //         createdAt: now,
+  //         updatedAt: now,
+  //       ));
+  //     }
+  //   }
+
+  //   await _db.batch((b) {
+  //     b.insertAllOnConflictUpdate(_db.attendances, rows);
+  //   });
+  // }
+
   /// Removes attendance for a whole group on a date (rare; used before re-mark).
   Future<void> clearForDate(String groupId, String date) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await (_db.update(_db.attendances)
-          ..where((t) =>
+    await (_db.update(_db.attendances)..where(
+          (t) =>
               t.groupId.equals(groupId) &
               t.attendanceDate.equals(date) &
-              t.deletedAt.isNull()))
+              t.deletedAt.isNull(),
+        ))
         .write(
-      AttendancesCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
-        syncState: const Value('deleted'),
-      ),
-    );
+          AttendancesCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            syncState: const Value('deleted'),
+          ),
+        );
   }
 
   // ── Date helper ────────────────────────────────────────────

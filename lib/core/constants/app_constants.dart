@@ -1,6 +1,6 @@
+// lib/core/constants/app_constants.dart
 import 'package:flutter/material.dart';
 
-/// Shared SharedPreferences keys — centralised so no screen hard-codes strings.
 class PrefsKeys {
   static const onboardingDone = 'onboarding_done';
   static const workspaceId = 'workspace_id';
@@ -15,8 +15,6 @@ class AppInfo {
   static const tagline = 'Attendance made simple';
 }
 
-/// Four default attendance statuses. [code] is what gets stored in DB.
-/// Colors are brand-safe and distinct in both light and dark themes.
 enum AttendanceStatus {
   present('P', 'Present', Color(0xFF2E7D32)),
   absent('A', 'Absent', Color(0xFFC62828)),
@@ -34,5 +32,41 @@ enum AttendanceStatus {
       (s) => s.code == code,
       orElse: () => AttendanceStatus.present,
     );
+  }
+}
+
+// ── NEW in this batch ─────────────────────────────────────────
+
+typedef WorkspaceCategory = ({String key, String label, IconData icon});
+
+class WorkspaceCategories {
+  static const List<WorkspaceCategory> values = [
+    (key: 'school', label: 'School', icon: Icons.school_rounded),
+    (key: 'tuition', label: 'Home Tuition', icon: Icons.menu_book_rounded),
+    (key: 'shop', label: 'Shop', icon: Icons.store_rounded),
+    (key: 'office', label: 'Office', icon: Icons.business_rounded),
+    (key: 'restaurant', label: 'Restaurant', icon: Icons.restaurant_rounded),
+    (key: 'remote', label: 'Remote Team', icon: Icons.laptop_rounded),
+    (key: 'other', label: 'Other', icon: Icons.more_horiz_rounded),
+  ];
+
+  static WorkspaceCategory byKey(String key) {
+    return values.firstWhere((c) => c.key == key, orElse: () => values.last);
+  }
+}
+
+typedef GroupLabelPreset = ({String key, String label});
+
+class GroupLabelPresets {
+  static const List<GroupLabelPreset> values = [
+    (key: 'group', label: 'Group'),
+    (key: 'class', label: 'Class'),
+    (key: 'shift', label: 'Shift'),
+    (key: 'team', label: 'Team'),
+    (key: 'batch', label: 'Batch'),
+  ];
+
+  static GroupLabelPreset byKey(String key) {
+    return values.firstWhere((p) => p.key == key, orElse: () => values.first);
   }
 }

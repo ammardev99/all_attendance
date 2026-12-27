@@ -1,10 +1,17 @@
 // ignore_for_file: unnecessary_underscores
 
+// lib/app/router.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/db/app_database.dart';
+import '../features/groups/presentation/group_detail_screen.dart';
+import '../features/groups/presentation/group_form_screen.dart';
+import '../features/groups/presentation/groups_list_screen.dart';
+import '../features/members/presentation/member_form_screen.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/onboarding/presentation/splash_screen.dart';
+import '../features/workspace/presentation/workspace_setup_screen.dart';
 
 class AppRoutes {
   static const splash = '/';
@@ -13,8 +20,11 @@ class AppRoutes {
   static const dashboard = '/dashboard';
   static const groups = '/groups';
   static const groupNew = '/groups/new';
-  static const members = '/members';
+  static const groupEdit = '/groups/edit';
+  static const groupDetail = '/groups/detail';
+  static const members = '/members'; // reserved for V2
   static const memberNew = '/members/new';
+  static const memberEdit = '/members/edit';
   static const attendance = '/attendance';
   static const calendar = '/calendar';
   static const reportMember = '/report/member';
@@ -31,44 +41,68 @@ GoRouter createRouter() {
   return GoRouter(
     initialLocation: AppRoutes.splash,
     routes: [
-      // ── Live in this batch ────────────────────────────────
-      GoRoute(
-        path: AppRoutes.splash,
-        builder: (_, __) => const SplashScreen(),
-      ),
+      // ── Live ───────────────────────────────────────────────
+      GoRoute(path: AppRoutes.splash, builder: (_, __) => const SplashScreen()),
       GoRoute(
         path: AppRoutes.onboarding,
         builder: (_, __) => const OnboardingScreen(),
       ),
-
-      // ── Placeholders (replaced in later batches) ─────────
       GoRoute(
         path: AppRoutes.workspaceSetup,
-        builder: (_, __) => const _Placeholder(title: 'Workspace Setup'),
+        builder: (_, __) => const WorkspaceSetupScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.groups,
+        builder: (_, __) => const GroupsListScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.groupNew,
+        builder: (_, __) => const GroupFormScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.groupEdit,
+        builder: (_, state) {
+          final group = state.extra as Group?;
+          if (group == null) return const _Placeholder(title: 'Edit Group');
+          return GroupFormScreen(existing: group);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.groupDetail,
+        builder: (_, state) {
+          final group = state.extra as Group?;
+          if (group == null) return const _Placeholder(title: 'Group');
+          return GroupDetailScreen(group: group);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.memberNew,
+        builder: (_, state) {
+          final group = state.extra as Group?;
+          if (group == null) return const _Placeholder(title: 'Add Member');
+          return MemberFormScreen(group: group);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.memberEdit,
+        builder: (_, state) {
+          final member = state.extra as Member?;
+          if (member == null) return const _Placeholder(title: 'Edit Member');
+          return MemberFormScreen(existing: member);
+        },
+      ),
+
+      // ── Placeholders (next batch) ─────────────────────────
       GoRoute(
         path: AppRoutes.dashboard,
         builder: (_, __) => const _Placeholder(title: 'Dashboard'),
       ),
       GoRoute(
-        path: AppRoutes.groups,
-        builder: (_, __) => const _Placeholder(title: 'Groups'),
-      ),
-      GoRoute(
-        path: AppRoutes.groupNew,
-        builder: (_, __) => const _Placeholder(title: 'New Group'),
-      ),
-      GoRoute(
-        path: AppRoutes.members,
-        builder: (_, __) => const _Placeholder(title: 'Members'),
-      ),
-      GoRoute(
-        path: AppRoutes.memberNew,
-        builder: (_, __) => const _Placeholder(title: 'New Member'),
-      ),
-      GoRoute(
         path: AppRoutes.attendance,
-        builder: (_, __) => const _Placeholder(title: 'Mark Attendance'),
+        builder: (_, state) {
+          final group = state.extra as Group?;
+          return _Placeholder(title: 'Mark Attendance', subtitle: group?.name);
+        },
       ),
       GoRoute(
         path: AppRoutes.calendar,
@@ -88,7 +122,9 @@ GoRouter createRouter() {
 
 class _Placeholder extends StatelessWidget {
   final String title;
-  const _Placeholder({required this.title});
+  final String? subtitle;
+
+  const _Placeholder({required this.title, this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +135,10 @@ class _Placeholder extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleLarge),
+            if (subtitle != null) ...[
+              const SizedBox(height: 8),
+              Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
+            ],
             const SizedBox(height: 8),
             Text(
               'V1 placeholder — to be replaced',
